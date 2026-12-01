@@ -15,10 +15,10 @@ A production-ready, non-blocking asynchronous audio transcription service built 
 * **Chunking & Time Stitching:** For long audio files, the service splits the file into manageable segments to stay within AI context limits, calculating cumulative time offsets so timestamped segments align seamlessly with the original audio.
 
 ### 3. Structured AI Output via Google Gemini
-* Instead of unstructured raw text, the integration leverages Google Gemini's native `responseSchema` configuration. This strictly enforces a JSON output containing precise start and end timestamps (`MM:SS`) paired with transcribed text segments.
+* Instead of unstructured raw text, the integration leverages Google Gemini's native `responseSchema` configuration. This strictly enforces a JSON output containing precise start and end timestamps (`MM:SS`) paired with transcribed text segments when requested.
 
 ### 4. Efficient Unified Status & Result Polling
-* The `GET /api/transcribe/:jobId` route queries BullMQ for real-time progress (`waiting`, `active`, `completed`, `failed`). 
+* The `GET {{baseUrl}}/transcribe/:jobId` route queries BullMQ for real-time progress (`waiting`, `active`, `completed`, `failed`). 
 * Once `completed`, it directly embeds and returns the final structured transcription payload (`job.returnvalue`), sparing the client from making a secondary HTTP round-trip.
 
 ### 5. Resource Hygiene & Disk Management
@@ -29,12 +29,45 @@ A production-ready, non-blocking asynchronous audio transcription service built 
 ## 🚀 API Endpoints
 
 ### 1. Submit Audio for Transcription
-* **POST `/api/transcribe`**
-* **Body:** `multipart/form-data` with key `audio` (file).
+* **Endpoint:** `POST {{baseUrl}}/transcribe`
+* **Query Parameters (Optional):** `timestamps=true` (enables structured segment timestamps)
+* **Body:** `multipart/form-data` with key `audio` (file)
 * **Response (`202 Accepted`):**
   ```json
   {
-    "message": "Transcription job accepted and queued.",
-    "jobId": "1",
-    "statusEndpoint": "/api/transcribe/1"
+    "success": true,
+    "message": "Audio file accepted and queued for background processing.",
+    "jobId": "14"
   }
+  ```
+
+### 2. Check Status & Retrieve Results
+* **Endpoint:** `GET {{baseUrl}}/transcribe/:jobId` (e.g., `GET {{baseUrl}}/transcribe/12`)
+* **Response (While Processing):**
+  ```json
+  {
+    "state": "active",
+    "progress": 45
+  }
+  ```
+* **Response (When Completed):**
+  ```json
+  {
+    "state": "completed",
+    "progress": 100,
+    "result": {
+      "segments": [
+        { "start": "00:00", "end": "00:05", "text": "Welcome to the assessment." }
+      ]
+    }
+  }
+  ```
+
+---
+
+## 🛠️ Tech Stack
+* **Runtime:** Node.js, TypeScript
+* **Framework:** Express.js
+* **Queue & Concurrency:** BullMQ, Redis
+* **Media Processing:** FFmpeg, Multer
+* **AI Model:** Google Gemini (`gemini-2.5-flash`)
